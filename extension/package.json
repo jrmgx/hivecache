@@ -1,6 +1,6 @@
 {
   "name": "hivecache-extension",
-  "version": "0.0.1",
+  "version": "0.3.0",
   "type": "module",
   "description": "Browser extension for HiveCache",
   "scripts": {
@@ -24,16 +24,15 @@
     "@eslint/js": "^9.39.1",
     "@types/chrome": "^0.0.268",
     "@types/node": "^20.0.0",
-    "eslint": "^9.39.1",
-    "globals": "^16.5.0",
-    "typescript-eslint": "^8.46.4",
     "concurrently": "^9.2.1",
     "esbuild": "^0.19.12",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
     "tsx": "^4.21.0",
-    "typescript": "^5.3.0"
+    "typescript": "^5.3.0",
+    "typescript-eslint": "^8.46.4"
   },
   "dependencies": {
-    "tom-select": "^2.4.3",
-    "webextension-polyfill": "^0.10.0"
+    "tom-select": "^2.4.3"
   }
 }

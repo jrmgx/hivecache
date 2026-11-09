@@ -1,76 +1,94 @@
-import { inlineAllCSS } from './lib/css';
-import { embedAllImages } from './lib/images';
-import { removeAllScripts, removeNoscriptAndIframes, disableAllLinks, cleanupHead } from './lib/dom';
+/**
+ * Script injected on demand into the active tab (scripting.executeScript).
+ *
+ * It exposes two entry points on the isolated world's global object:
+ * - metadata(): returns the page metadata (title, description, image) synchronously,
+ * - capture(jobId): serializes the page and streams it to the background over a port.
+ *
+ * The page itself is never modified.
+ */
+
 import { extractPageMetadata } from './lib/metadata';
-import { getBrowserAPI, getBrowserRuntime } from './lib/browser';
+import { ResourceRegistry } from './lib/registry';
+import { serializeDocument } from './lib/serializer';
+import { getBrowserRuntime } from './lib/browser';
+import { CAPTURE_PORT_PREFIX } from './types';
+import type { BackgroundToCaptureMessage, CaptureToBackgroundMessage, PageData, PageFetchMode } from './types';
 
-const browserAPI = getBrowserAPI();
-const runtime = getBrowserRuntime();
+/** Max characters per port message: Chrome serializes messages as JSON and caps them at 64 MiB */
+const HTML_CHUNK_SIZE = 4 * 1024 * 1024;
+const ITEMS_CHUNK_SIZE = 1000;
+const FETCH_TIMEOUT_MS = 15_000;
 
-let messageListenerRegistered = false;
+interface HiveCacheContentApi {
+    metadata(): PageData;
+    capture(jobId: string): boolean;
+}
 
-async function compressHTML(): Promise<string | null> {
-    console.log("Archive: Getting final HTML...");
+declare global {
+    var __hivecache: HiveCacheContentApi | undefined;
+}
 
-    // Get the complete HTML of the page
-    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-    console.log(`Archive: HTML size: ${html.length} characters`);
-
-    // Send HTML to background script for compression
+async function fetchFromPage(url: string, mode: PageFetchMode): Promise<string | null> {
     try {
-        const response = await browserAPI.runtime.sendMessage({
-            action: 'compressHTML',
-            html: html
+        const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+        if (!response.ok) {
+            return null;
+        }
+        if (mode === 'text') {
+            return await response.text();
+        }
+        const blob = await response.blob();
+        return await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
         });
-        console.log("Archive: HTML sent to background script for compression");
-        return response?.fileObjectId || null;
-    } catch (error) {
-        console.error("Archive: Error sending HTML to background script:", error);
+    } catch {
         return null;
     }
 }
 
-// Main function that archives the page
-async function archivePage(): Promise<string | null> {
-    console.log("Archive: Starting page archive...");
+function capture(jobId: string): void {
+    const port = getBrowserRuntime().connect({ name: CAPTURE_PORT_PREFIX + jobId });
+    const send = (message: CaptureToBackgroundMessage) => port.postMessage(message);
 
-    removeAllScripts();
-    removeNoscriptAndIframes();
-    await inlineAllCSS();
-    await embedAllImages();
-    disableAllLinks();
-    cleanupHead();
-    const fileObjectId = await compressHTML();
+    port.onMessage.addListener((message: BackgroundToCaptureMessage) => {
+        if (message.type === 'fetch') {
+            fetchFromPage(message.url, message.mode).then((value) => {
+                send({ type: 'fetched', requestId: message.requestId, value });
+            });
+        }
+    });
 
-    console.log("Archive: Page archive complete!");
+    // Let the port connect before blocking the thread with the serialization
+    setTimeout(() => {
+        try {
+            const start = performance.now();
+            const registry = new ResourceRegistry();
+            const html = serializeDocument(document, registry);
+            const serializeMs = Math.round(performance.now() - start);
 
-    // Refresh the page after capture is complete
-    window.location.reload();
-    return fileObjectId;
+            for (let i = 0; i < registry.items.length; i += ITEMS_CHUNK_SIZE) {
+                send({ type: 'resources', items: registry.items.slice(i, i + ITEMS_CHUNK_SIZE) });
+            }
+            for (let i = 0; i < html.length; i += HTML_CHUNK_SIZE) {
+                send({ type: 'html', chunk: html.slice(i, i + HTML_CHUNK_SIZE) });
+            }
+            send({ type: 'done', nonce: registry.nonce, serializeMs });
+        } catch (error) {
+            send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+        }
+    }, 0);
 }
 
-// Listen for messages from popup (for metadata extraction and page archiving)
-if (runtime && typeof runtime.onMessage === 'object' && !messageListenerRegistered) {
-    messageListenerRegistered = true;
-    runtime.onMessage.addListener((message: { action?: string }, _sender, sendResponse) => {
-        if (message.action === 'executeCode') {
-            extractPageMetadata().then((pageData) => {
-                console.log('Page metadata:', pageData);
-                sendResponse({ success: true, data: pageData });
-            }).catch((error) => {
-                console.error('Error extracting page metadata:', error);
-                sendResponse({ success: false, error: error.message });
-            });
-            return true; // Keep the message channel open for async response
-        } else if (message.action === 'archivePage') {
-            archivePage().then((fileObjectId) => {
-                sendResponse({ success: true, fileObjectId: fileObjectId || undefined });
-            }).catch((error: Error) => {
-                console.error('Archive: Error archiving page:', error);
-                sendResponse({ success: false, error: error.message });
-            });
-            return true; // Keep the message channel open for async response
-        }
-        return false; // Don't keep channel open for unknown actions
-    });
+if (!globalThis.__hivecache) {
+    globalThis.__hivecache = {
+        metadata: extractPageMetadata,
+        capture(jobId: string): boolean {
+            capture(jobId);
+            return true;
+        },
+    };
 }

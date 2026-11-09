@@ -84,7 +84,7 @@ const adapter = createBrowserStorageAdapter();
 const apiClient = createApiClient({
   baseUrl: apiHost,
   storage: adapter,
-  enableCache: true,
+  enableCache: false,
 });
 ```
 
@@ -96,15 +96,31 @@ Esbuild resolves these imports automatically when bundling.
 
 ## Extension Components
 
-- Popup (`popup.html`, `src/popup.ts`) - The main UI when clicking the extension icon
+- Popup (`popup.html`, `src/popup.ts`) - The main UI when clicking the extension icon; sends the form to the background
 - Options (`options.html`, `src/options.ts`) - Configuration page for instance URL and authentication
-- Background (`background.js`, `src/background.ts`) - Background service worker
-- Content Script (`content.js`, `src/content.ts`) - Injected into web pages to extract metadata and archive pages
+- Background (`background.js`, `src/background.ts`) - Runs the whole save flow (tags, image, archive, bookmark), so closing the popup does not abort it
+- Content Script (`content.js`, `src/content.ts`) - Injected on demand with `scripting.executeScript` to extract metadata and capture the page
+
+## Page Archive
+
+The capture never modifies the page:
+
+1. The content script serializes the live DOM into HTML (`src/lib/serializer.ts`): styles from `<style>` / CSSOM / adopted sheets, shadow roots as declarative shadow DOM, displayed image (`currentSrc`), canvas, form values. Scripts and event handlers are dropped.
+2. Every external resource (image, font, stylesheet, media) is replaced by a token (`src/lib/registry.ts`).
+3. The background downloads the resources (`src/lib/fetcher.ts`): no CORS restriction, deduplicated, limited concurrency, timeouts. When a server refuses the background request (e.g. missing Referer), the page downloads it instead.
+4. Tokens are replaced by data URIs, the HTML is gzipped and uploaded (`src/lib/archive.ts`).
+
+The background logs a timing summary of each capture in its console.
 
 ## Manifest
 
 The extension uses Manifest V3. Key features:
-- `activeTab` permission for accessing current tab
+- `activeTab` and `scripting` permissions to inject the content script on demand
 - `storage` permission for saving configuration
-- `tabs` permission for communicating with content scripts
-- Content scripts run on all pages (`<all_urls>`)
+- `<all_urls>` host permission to download page resources for the archive (Firefox users may have to grant it, the popup asks for it)
+- `background` declares both `service_worker` (Chrome) and `scripts` (Firefox)
+- `manifest-prod.json` (PNG icons, production add-on ID) replaces `manifest.json` in the release zip
+
+## Release
+
+See [extension/README.md](../../../extension/README.md#release) to publish a new version on the Firefox and Chrome stores.

@@ -5,32 +5,29 @@
 
 import { createApiClient, createBrowserStorageAdapter } from '@shared';
 import type { BookmarkCreate, Tag, FileObject } from '@shared';
-import { getBrowserStorage } from './lib/browser';
 
-// Create API client instance with browser storage adapter
+// API client instance, recreated when the configured host changes
+// (the background lives long enough for the user to log in to another instance)
 let apiClient: ReturnType<typeof createApiClient> | null = null;
+let apiClientHost: string | null = null;
 
 /**
  * Gets or creates the API client instance
  */
 async function getApiClient() {
-  if (!apiClient) {
-    const storage = getBrowserStorage();
-    if (!storage) {
-      throw new Error('Storage API not available');
-    }
+  const apiHost = await getAPIHost();
+  if (!apiHost) {
+    throw new Error('API host not configured');
+  }
 
-    const apiHost = await getAPIHost();
-    if (!apiHost) {
-      throw new Error('API host not configured');
-    }
-
-    const adapter = createBrowserStorageAdapter();
+  if (!apiClient || apiClientHost !== apiHost) {
     apiClient = createApiClient({
       baseUrl: apiHost,
-      storage: adapter,
-      enableCache: true,
+      storage: createBrowserStorageAdapter(),
+      // No cache: the background is long-lived and tags may be created from the web client
+      enableCache: false,
     });
+    apiClientHost = apiHost;
   }
   return apiClient;
 }
@@ -40,22 +37,7 @@ async function getApiClient() {
  * @returns Promise that resolves to the API host or null if not configured
  */
 export async function getAPIHost(): Promise<string | null> {
-  const storage = getBrowserStorage();
-  if (!storage) {
-    console.error('Storage API not available');
-    return null;
-  }
-
-  return new Promise((resolve) => {
-    storage.local.get(['apiHost'], (result: { apiHost?: string }) => {
-      if (chrome?.runtime?.lastError) {
-        console.error('Error retrieving API host:', chrome.runtime.lastError.message);
-        resolve(null);
-      } else {
-        resolve(result.apiHost || null);
-      }
-    });
-  });
+  return createBrowserStorageAdapter().getBaseUrl();
 }
 
 /**

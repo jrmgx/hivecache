@@ -13,4 +13,5 @@
 *.afdesign
 /shared/node_modules
 /extension/hivecache-extension.zip
+/extension/hivecache-extension-source.zip
 /.importer.json

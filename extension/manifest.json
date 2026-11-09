@@ -1,15 +1,14 @@
 {
     "manifest_version": 3,
     "name": "HiveCache",
-    "version": "0.2",
+    "version": "0.3",
     "description": "The decentralized social bookmarking service official web extension.",
     "permissions": [
         "activeTab",
-        "storage",
-        "tabs"
+        "scripting",
+        "storage"
     ],
     "host_permissions": [
-        "https://*/*",
         "<all_urls>"
     ],
     "action": {
@@ -24,23 +23,15 @@
         "128": "icons/icon-dev.svg"
     },
     "background": {
-        "scripts": ["background.js"]
+        "service_worker": "background.js",
+        "scripts": [
+            "background.js"
+        ]
     },
     "options_ui": {
         "page": "options.html",
         "open_in_tab": true
     },
-    "content_scripts": [
-        {
-            "matches": [
-                "<all_urls>"
-            ],
-            "js": [
-                "content.js"
-            ],
-            "run_at": "document_end"
-        }
-    ],
     "browser_specific_settings": {
         "gecko": {
             "id": "hivecache-extension@hivecache.test",

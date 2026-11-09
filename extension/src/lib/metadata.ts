@@ -63,42 +63,11 @@ function extractImageUrl(): string | null {
 }
 
 /**
- * Validates image URL by checking HTTP status
- * @param imageUrl The image URL to validate
- * @returns Validated image URL or null if validation fails
- */
-async function validateImageUrl(imageUrl: string | null): Promise<string | null> {
-    if (!imageUrl) {
-        return null;
-    }
-
-    try {
-        const response = await fetch(imageUrl, { method: 'HEAD' });
-        if (response.ok) {
-            return imageUrl;
-        }
-        return null;
-    } catch {
-        // If fetch fails (e.g., CORS issue), try loading as image to validate
-        try {
-            await new Promise<void>((resolve, reject) => {
-                const img = new Image();
-                img.onload = () => resolve();
-                img.onerror = () => reject(new Error('Image failed to load'));
-                img.src = imageUrl;
-            });
-            return imageUrl;
-        } catch {
-            return null;
-        }
-    }
-}
-
-/**
  * Extracts metadata from the current page
  * @returns Page metadata object containing title, URL, description, and image (favicon used as fallback if no image found)
+ * Must stay synchronous: it is returned through scripting.executeScript
  */
-export async function extractPageMetadata(): Promise<PageData> {
+export function extractPageMetadata(): PageData {
     const pageData: PageData = {
         title: document.title || '',
         url: window.location.href,
@@ -118,9 +87,8 @@ export async function extractPageMetadata(): Promise<PageData> {
         }
     }
 
-    // Get and validate image URL
-    const imageUrl = extractImageUrl();
-    pageData.image = await validateImageUrl(imageUrl);
+    // The popup validates the image by displaying it (no extra request from the page)
+    pageData.image = extractImageUrl();
 
     // This will tentatively get youtube video duration
     const microformatScript = document.querySelector('#microformat player-microformat-renderer script') as HTMLScriptElement | null;
@@ -134,7 +102,6 @@ export async function extractPageMetadata(): Promise<PageData> {
                     const hh = Math.floor(totalSeconds / 3600);
                     const mm = Math.floor((totalSeconds % 3600) / 60);
                     const ss = totalSeconds % 60;
-                    console.log(hh);
                     const formatted = hh > 0
                         ? `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`
                         : `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;

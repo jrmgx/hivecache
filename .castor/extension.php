@@ -48,7 +48,10 @@ function build(): void
             'content.js',
             'popup.js',
             'options.js',
-            'icons/icon.svg',
+            'icons/icon-16.png',
+            'icons/icon-32.png',
+            'icons/icon-48.png',
+            'icons/icon-128.png',
             'lib/tom-select.complete.min.js',
             'lib/tom-select.css',
         ];
@@ -72,6 +75,29 @@ function build(): void
     }
 
     io()->success("Web extension zip created: {$zipPath}");
+}
+
+#[AsTask(description: 'Build the store packages (extension zip + source zip for the Firefox review)')]
+function release(): void
+{
+    build();
+
+    io()->section('Creating source code zip file (Firefox Add-ons review)');
+
+    $status = run('git status --porcelain -- extension shared', context: context()->withQuiet())->getOutput();
+    if ('' !== trim($status)) {
+        io()->warning('extension/ or shared/ has uncommitted changes, they are not in the source zip (it is built from HEAD).');
+    }
+
+    $sourcePath = './extension/hivecache-extension-source.zip';
+    run(['git', 'archive', '--format=zip', '-o', $sourcePath, 'HEAD', 'extension', 'shared', '.castor/extension.php']);
+
+    $version = json_decode((string) file_get_contents('./extension/manifest-prod.json'), true)['version'];
+    io()->success([
+        "Release {$version} ready:",
+        'extension/hivecache-extension.zip (Chrome Web Store and Firefox Add-ons)',
+        "{$sourcePath} (Firefox Add-ons source code)",
+    ]);
 }
 
 #[AsTask(description: 'Start the dev server in watch mode', aliases: ['extension:start'])]

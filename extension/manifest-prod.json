@@ -1,46 +1,40 @@
 {
     "manifest_version": 3,
     "name": "HiveCache",
-    "version": "0.2",
+    "version": "0.3",
     "description": "The decentralized social bookmarking service official web extension.",
     "permissions": [
         "activeTab",
-        "storage",
-        "tabs"
+        "scripting",
+        "storage"
     ],
     "host_permissions": [
-        "https://*/*",
         "<all_urls>"
     ],
     "action": {
         "default_popup": "popup.html",
         "default_title": "Add Bookmark",
-        "default_icon": "icons/icon.svg"
+        "default_icon": {
+            "16": "icons/icon-16.png",
+            "32": "icons/icon-32.png"
+        }
     },
     "icons": {
-        "16": "icons/icon.svg",
-        "32": "icons/icon.svg",
-        "48": "icons/icon.svg",
-        "128": "icons/icon.svg"
+        "16": "icons/icon-16.png",
+        "32": "icons/icon-32.png",
+        "48": "icons/icon-48.png",
+        "128": "icons/icon-128.png"
     },
     "background": {
-        "scripts": ["background.js"]
+        "service_worker": "background.js",
+        "scripts": [
+            "background.js"
+        ]
     },
     "options_ui": {
         "page": "options.html",
         "open_in_tab": true
     },
-    "content_scripts": [
-        {
-            "matches": [
-                "<all_urls>"
-            ],
-            "js": [
-                "content.js"
-            ],
-            "run_at": "document_end"
-        }
-    ],
     "browser_specific_settings": {
         "gecko": {
             "id": "hivecache-extension@hivecache.net",
