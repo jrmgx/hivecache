@@ -77,10 +77,13 @@ api.runtime.onConnect.addListener((port) => {
         }
     };
 
+    // One save per popup connection: Safari delivers port messages twice
+    let saving = false;
     port.onMessage.addListener((message: PopupToBackgroundMessage) => {
-        if (message.type !== 'save') {
+        if (message.type !== 'save' || saving) {
             return;
         }
+        saving = true;
         const { request } = message;
         startKeepAlive();
         setBadge(request.tabId, '…', '#546e7a', 'Saving bookmark…');

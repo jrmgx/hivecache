@@ -10,7 +10,8 @@ import { POPUP_PORT_NAME } from './types';
 import type { BackgroundToPopupMessage, PageData, PopupToBackgroundMessage, SaveProgress, Tag } from './types';
 
 const api = getBrowserAPI();
-const ALL_SITES = { origins: ['<all_urls>'] };
+// Safari answers false for '<all_urls>' even when it is granted
+const ALL_SITES = { origins: ['*://*/*'] };
 
 document.addEventListener('DOMContentLoaded', () => {
     let userTags: Tag[] = [];

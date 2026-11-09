@@ -54,33 +54,36 @@ function capture(jobId: string): void {
     const port = getBrowserRuntime().connect({ name: CAPTURE_PORT_PREFIX + jobId });
     const send = (message: CaptureToBackgroundMessage) => port.postMessage(message);
 
+    let started = false;
     port.onMessage.addListener((message: BackgroundToCaptureMessage) => {
-        if (message.type === 'fetch') {
+        if (message.type === 'start' && !started) {
+            started = true;
+            serialize(send);
+        } else if (message.type === 'fetch') {
             fetchFromPage(message.url, message.mode).then((value) => {
                 send({ type: 'fetched', requestId: message.requestId, value });
             });
         }
     });
+}
 
-    // Let the port connect before blocking the thread with the serialization
-    setTimeout(() => {
-        try {
-            const start = performance.now();
-            const registry = new ResourceRegistry();
-            const html = serializeDocument(document, registry);
-            const serializeMs = Math.round(performance.now() - start);
+function serialize(send: (message: CaptureToBackgroundMessage) => void): void {
+    try {
+        const start = performance.now();
+        const registry = new ResourceRegistry();
+        const html = serializeDocument(document, registry);
+        const serializeMs = Math.round(performance.now() - start);
 
-            for (let i = 0; i < registry.items.length; i += ITEMS_CHUNK_SIZE) {
-                send({ type: 'resources', items: registry.items.slice(i, i + ITEMS_CHUNK_SIZE) });
-            }
-            for (let i = 0; i < html.length; i += HTML_CHUNK_SIZE) {
-                send({ type: 'html', chunk: html.slice(i, i + HTML_CHUNK_SIZE) });
-            }
-            send({ type: 'done', nonce: registry.nonce, serializeMs });
-        } catch (error) {
-            send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+        for (let i = 0; i < registry.items.length; i += ITEMS_CHUNK_SIZE) {
+            send({ type: 'resources', items: registry.items.slice(i, i + ITEMS_CHUNK_SIZE) });
         }
-    }, 0);
+        for (let i = 0; i < html.length; i += HTML_CHUNK_SIZE) {
+            send({ type: 'html', chunk: html.slice(i, i + HTML_CHUNK_SIZE) });
+        }
+        send({ type: 'done', nonce: registry.nonce, serializeMs });
+    } catch (error) {
+        send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    }
 }
 
 if (!globalThis.__hivecache) {

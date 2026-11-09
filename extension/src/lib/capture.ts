@@ -12,7 +12,7 @@ import type { BackgroundToCaptureMessage, CaptureToBackgroundMessage, PageFetchM
 const CONNECT_TIMEOUT_MS = 10_000;
 const SERIALIZE_TIMEOUT_MS = 60_000;
 
-const pendingConnections = new Map<string, (port: chrome.runtime.Port) => void>();
+const pendingConnections = new Map<string, (connection: CaptureConnection) => void>();
 
 /**
  * Must be registered once at background startup.
@@ -26,7 +26,7 @@ export function registerCapturePortListener(): void {
         const resolve = pendingConnections.get(jobId);
         if (resolve) {
             pendingConnections.delete(jobId);
-            resolve(port);
+            resolve(new CaptureConnection(port));
         } else {
             port.disconnect();
         }
@@ -53,6 +53,9 @@ interface SerializedPage {
 /**
  * Connection with the capture script: receives the serialized page, then stays open
  * so the background can ask the page to download resources it could not get itself.
+ *
+ * The capture script waits for "start" before serializing: Safari drops the messages
+ * posted before the background listener is attached.
  */
 class CaptureConnection {
     readonly page: Promise<SerializedPage>;
@@ -92,6 +95,11 @@ class CaptureConnection {
                 reject(new Error('The page was closed or navigated during the capture'));
             });
         });
+        this.post({ type: 'start' });
+    }
+
+    private post(message: BackgroundToCaptureMessage): void {
+        this.port.postMessage(message);
     }
 
     fetchFromPage(url: string, mode: PageFetchMode): Promise<string | null> {
@@ -101,8 +109,7 @@ class CaptureConnection {
         const requestId = this.nextRequestId++;
         return new Promise((resolve) => {
             this.pendingFetches.set(requestId, resolve);
-            const message: BackgroundToCaptureMessage = { type: 'fetch', requestId, url, mode };
-            this.port.postMessage(message);
+            this.post({ type: 'fetch', requestId, url, mode });
         });
     }
 
@@ -124,7 +131,7 @@ export async function captureTab(tabId: number, report: (progress: SaveProgress)
 
     report({ phase: 'capturing' });
     let connection: CaptureConnection | null = null;
-    const connected = new Promise<chrome.runtime.Port>((resolve) => pendingConnections.set(jobId, resolve));
+    const connected = new Promise<CaptureConnection>((resolve) => pendingConnections.set(jobId, resolve));
 
     try {
         await api.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
@@ -133,7 +140,7 @@ export async function captureTab(tabId: number, report: (progress: SaveProgress)
             func: (id: string) => globalThis.__hivecache?.capture(id) ?? false,
             args: [jobId],
         });
-        connection = new CaptureConnection(await withTimeout(connected, CONNECT_TIMEOUT_MS, 'The capture script did not start'));
+        connection = await withTimeout(connected, CONNECT_TIMEOUT_MS, 'The capture script did not start');
         const page = await withTimeout(connection.page, SERIALIZE_TIMEOUT_MS, 'The page serialization timed out');
         const serializedAt = Date.now();
 

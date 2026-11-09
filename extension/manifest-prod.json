@@ -43,6 +43,9 @@
                     "none"
                 ]
             }
+        },
+        "safari": {
+            "strict_min_version": "16.4"
         }
     }
 }

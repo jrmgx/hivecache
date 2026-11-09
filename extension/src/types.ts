@@ -57,7 +57,9 @@ export type CaptureToBackgroundMessage =
  * (e.g. CDNs refusing requests without the page Referer).
  */
 export type PageFetchMode = 'dataUri' | 'text';
-export type BackgroundToCaptureMessage = { type: 'fetch'; requestId: number; url: string; mode: PageFetchMode };
+export type BackgroundToCaptureMessage =
+    | { type: 'start' }
+    | { type: 'fetch'; requestId: number; url: string; mode: PageFetchMode };
 
 export const CAPTURE_PORT_PREFIX = 'hivecache-capture:';
 export const POPUP_PORT_NAME = 'hivecache-popup';

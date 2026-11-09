@@ -100,6 +100,17 @@ function release(): void
     ]);
 }
 
+#[AsTask(description: 'Build the extension and open the Safari app project in Xcode (archive and upload from Xcode)')]
+function safari(): void
+{
+    io()->title('Prepare the Safari release');
+
+    run('yarn build', context: context()->withWorkingDirectory('./extension'));
+    run(['open', 'apple/HiveCache.xcodeproj']);
+
+    io()->success('In Xcode: select the "HiveCache (macOS)" or "HiveCache (iOS)" scheme, then Product > Archive > Distribute App.');
+}
+
 #[AsTask(description: 'Start the dev server in watch mode', aliases: ['extension:start'])]
 function watch(): void
 {

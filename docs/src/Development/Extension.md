@@ -117,10 +117,22 @@ The background logs a timing summary of each capture in its console.
 The extension uses Manifest V3. Key features:
 - `activeTab` and `scripting` permissions to inject the content script on demand
 - `storage` permission for saving configuration
-- `<all_urls>` host permission to download page resources for the archive (Firefox users may have to grant it, the popup asks for it)
-- `background` declares both `service_worker` (Chrome) and `scripts` (Firefox)
-- `manifest-prod.json` (PNG icons, production add-on ID) replaces `manifest.json` in the release zip
+- `<all_urls>` host permission to download page resources for the archive (Firefox and Safari users may have to grant it, the popup asks for it)
+- `background` declares both `service_worker` (Chrome) and `scripts` (Firefox and Safari, as a non-persistent background page)
+- `browser_specific_settings.safari.strict_min_version` is 16.4 (`CompressionStream`, declarative shadow DOM)
+- `manifest-prod.json` (PNG icons, production add-on ID) replaces `manifest.json` in the release zip and in the Safari Release build
+
+## Safari
+
+The Xcode project `apple/HiveCache.xcodeproj` wraps the extension in a macOS and an iOS app. It references the built files of `extension/` directly, so run `yarn build` (or `castor extension:safari`) before building in Xcode.
+
+Safari specificities handled by the code:
+- Port messages can be delivered twice: the background handles a single save per popup connection
+- Port messages posted before the receiver listener is attached are lost: the capture script waits for the background `start` message before serializing
+- `permissions.contains({ origins: ['<all_urls>'] })` returns false even when granted: the popup checks `*://*/*`
+
+To test, build the "HiveCache (macOS)" scheme and enable Safari > Settings > Developer > "Allow unsigned extensions", or build the "HiveCache (iOS)" scheme on a simulator and enable the extension in Safari > Manage Extensions.
 
 ## Release
 
-See [extension/README.md](../../../extension/README.md#release) to publish a new version on the Firefox and Chrome stores.
+See [extension/README.md](../../../extension/README.md#release) to publish a new version on the Firefox and Chrome stores and on the App Store (Safari).
