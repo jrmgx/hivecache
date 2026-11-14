@@ -44,6 +44,7 @@ final readonly class UrlHelper
      * Aggressively normalize url:
      * - remove scheme
      * - remove user/password/port
+     * - lowercase host and path (query string case is kept: values can be case-sensitive)
      * - remove known tracking query params
      * - sort params
      * - remove fragment
@@ -61,10 +62,11 @@ final readonly class UrlHelper
 
         $newQuery = http_build_query($queryParams);
 
-        $host = $parts['host'] ?? '';
+        $host = mb_strtolower($parts['host'] ?? '');
         $host = (string) preg_replace('`^(www|m)\.`', '', $host);
+        $path = mb_strtolower($parts['path'] ?? '');
 
-        $normalizedUrl = $host . ($parts['path'] ?? '');
+        $normalizedUrl = $host . $path;
 
         if ('' !== $newQuery) {
             $normalizedUrl .= '?' . $newQuery;

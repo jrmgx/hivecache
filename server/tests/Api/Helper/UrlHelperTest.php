@@ -107,6 +107,23 @@ class UrlHelperTest extends TestCase
         ];
     }
 
+    public function testNormalizeTreatsHostAndPathCaseAsTheSameUrl(): void
+    {
+        $lower = UrlHelper::normalize('https://store.steampowered.com/app/870780/Control_Ultimate_Edition/');
+        $upper = UrlHelper::normalize('https://store.steampowered.com/app/870780/CONTROL_Ultimate_Edition/');
+
+        $this->assertSame('store.steampowered.com/app/870780/control_ultimate_edition', $lower);
+        $this->assertSame($lower, $upper);
+    }
+
+    public function testNormalizeKeepsQueryStringCase(): void
+    {
+        $this->assertSame(
+            'example.com/watch?v=dQw4w9WgXcQ',
+            UrlHelper::normalize('https://WWW.Example.com/watch?v=dQw4w9WgXcQ'),
+        );
+    }
+
     #[DataProvider('sanitizeStoredUrlProvider')]
     public function testSanitizeStoredUrl(string $input, string $expected): void
     {
