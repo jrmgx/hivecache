@@ -74,6 +74,8 @@ function up(
         $command[] = $service;
     }
 
+    remove_containers_without_network();
+
     try {
         docker_compose($command, profiles: $profiles);
     } catch (ExceptionInterface $e) {
@@ -82,6 +84,40 @@ function up(
         io()->note('Or you forget to login to the registry?');
 
         throw $e;
+    }
+}
+
+/**
+ * Docker Engine 29 wipes a container's network settings for good when its start
+ * fails, typically because another project's router still holds ports 80/443.
+ * Later starts then "succeed" with no network and no published port, and
+ * compose keeps reusing that container. Remove such containers so that `up`
+ * recreates them.
+ */
+function remove_containers_without_network(): void
+{
+    $ids = capture([
+        'docker', 'ps', '--all', '--quiet',
+        '--filter', 'label=com.docker.compose.project=' . variable('project_name'),
+    ]);
+    if ('' === $ids) {
+        return;
+    }
+
+    $lines = capture([
+        'docker', 'inspect',
+        '--format', '{{.Id}} {{.Name}} {{.HostConfig.NetworkMode}} {{len .NetworkSettings.Networks}}',
+        ...explode("\n", $ids),
+    ]);
+
+    foreach (explode("\n", $lines) as $line) {
+        [$id, $name, $networkMode, $networkCount] = explode(' ', $line);
+        if ('0' !== $networkCount || \in_array($networkMode, ['none', 'host'], true) || str_starts_with($networkMode, 'container:')) {
+            continue;
+        }
+
+        io()->warning(\sprintf('Container %s lost its network (Docker bug after a failed start), removing it so it gets recreated.', ltrim($name, '/')));
+        run(['docker', 'rm', '--force', $id], context: context()->withQuiet());
     }
 }
 
