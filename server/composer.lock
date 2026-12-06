@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e3949b0868becb9d2d7d122ed95d59b8",
+    "content-hash": "af924fd4c76b15c2a9d689c4dd171c78",
     "packages": [
         {
             "name": "doctrine/collections",
@@ -9375,72 +9375,6 @@
             "time": "2026-03-21T21:21:40+00:00"
         },
         {
-            "name": "jrmgx/interactive-bundle",
-            "version": "v1.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/jrmgx/InteractiveBundle.git",
-                "reference": "594088b843141cc596c38c105124758d930f8de5"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/jrmgx/InteractiveBundle/zipball/594088b843141cc596c38c105124758d930f8de5",
-                "reference": "594088b843141cc596c38c105124758d930f8de5",
-                "shasum": ""
-            },
-            "require": {
-                "ext-json": "*",
-                "php": ">=8.2",
-                "psy/psysh": "^0.12",
-                "symfony/error-handler": "^7.0|^8.0",
-                "symfony/expression-language": "^7.0|^8.0",
-                "symfony/finder": "^7.0|^8.0",
-                "symfony/framework-bundle": "^7.0|^8.0"
-            },
-            "require-dev": {
-                "friendsofphp/php-cs-fixer": "^3.14",
-                "monolog/monolog": "^3.3",
-                "phpstan/phpstan": "^1.9",
-                "phpunit/phpunit": "^9.5",
-                "symfony/yaml": "^7.0|^8.0"
-            },
-            "type": "symfony-bundle",
-            "autoload": {
-                "files": [
-                    "src/psysh.php"
-                ],
-                "psr-4": {
-                    "Jrmgx\\InteractiveBundle\\": "src"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Jerome Gangneux",
-                    "email": "jerome@gangneux.net",
-                    "homepage": "https://jerome.gangneux.net"
-                }
-            ],
-            "description": "Interact with your Symfony project from the command line.",
-            "homepage": "https://github.com/jrmgx/InteractiveBundle",
-            "keywords": [
-                "REPL",
-                "console",
-                "interactive",
-                "psysh",
-                "shell",
-                "symfony"
-            ],
-            "support": {
-                "issues": "https://github.com/jrmgx/InteractiveBundle/issues",
-                "source": "https://github.com/jrmgx/InteractiveBundle/tree/v1.1.0"
-            },
-            "time": "2026-02-12T14:43:52+00:00"
-        },
-        {
             "name": "justinrainbow/json-schema",
             "version": "6.13.1",
             "source": {
@@ -10364,85 +10298,6 @@
                 }
             ],
             "time": "2026-10-16T05:55:07+00:00"
-        },
-        {
-            "name": "psy/psysh",
-            "version": "v0.12.24",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/bobthecow/psysh.git",
-                "reference": "ca0fdcf8a7617afa3adfdf1b5fef573dffb69ca1"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/bobthecow/psysh/zipball/ca0fdcf8a7617afa3adfdf1b5fef573dffb69ca1",
-                "reference": "ca0fdcf8a7617afa3adfdf1b5fef573dffb69ca1",
-                "shasum": ""
-            },
-            "require": {
-                "ext-json": "*",
-                "ext-tokenizer": "*",
-                "nikic/php-parser": "^5.0 || ^4.0",
-                "php": "^8.0 || ^7.4",
-                "symfony/console": "^8.0 || ^7.0 || ^6.0 || ^5.0 || ^4.0 || ^3.4",
-                "symfony/var-dumper": "^8.0 || ^7.0 || ^6.0 || ^5.0 || ^4.0 || ^3.4"
-            },
-            "conflict": {
-                "symfony/console": "4.4.37 || 5.3.14 || 5.3.15 || 5.4.3 || 5.4.4 || 6.0.3 || 6.0.4"
-            },
-            "require-dev": {
-                "bamarni/composer-bin-plugin": "^1.2",
-                "composer/class-map-generator": "^1.6"
-            },
-            "suggest": {
-                "composer/class-map-generator": "Improved tab completion performance with better class discovery.",
-                "ext-pcntl": "Enabling the PCNTL extension makes PsySH a lot happier :)",
-                "ext-posix": "If you have PCNTL, you'll want the POSIX extension as well."
-            },
-            "bin": [
-                "bin/psysh"
-            ],
-            "type": "library",
-            "extra": {
-                "bamarni-bin": {
-                    "bin-links": false,
-                    "forward-command": false
-                },
-                "branch-alias": {
-                    "dev-main": "0.12.x-dev"
-                }
-            },
-            "autoload": {
-                "files": [
-                    "src/functions.php"
-                ],
-                "psr-4": {
-                    "Psy\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Justin Hileman",
-                    "email": "justin@justinhileman.info"
-                }
-            ],
-            "description": "An interactive shell for modern PHP.",
-            "homepage": "https://psysh.org",
-            "keywords": [
-                "REPL",
-                "console",
-                "interactive",
-                "shell"
-            ],
-            "support": {
-                "issues": "https://github.com/bobthecow/psysh/issues",
-                "source": "https://github.com/bobthecow/psysh/tree/v0.12.24"
-            },
-            "time": "2026-06-29T15:41:09+00:00"
         },
         {
             "name": "sebastian/cli-parser",

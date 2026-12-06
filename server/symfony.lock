@@ -84,15 +84,6 @@
             "fixtures/.gitignore"
         ]
     },
-    "jrmgx/interactive-bundle": {
-        "version": "1.1",
-        "recipe": {
-            "repo": "github.com/symfony/recipes-contrib",
-            "branch": "main",
-            "version": "1.0",
-            "ref": "be62ae3467bcdbb3be7ff97160b4b1d1f8ea841a"
-        }
-    },
     "league/flysystem-bundle": {
         "version": "3.6",
         "recipe": {
