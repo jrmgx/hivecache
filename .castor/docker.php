@@ -116,7 +116,7 @@ function remove_containers_without_network(): void
             continue;
         }
 
-        io()->warning(\sprintf('Container %s lost its network (Docker bug after a failed start), removing it so it gets recreated.', ltrim($name, '/')));
+        io()->warning(\sprintf('Container %s lost its network (Docker bug after a failed start), removing it so it gets recreated.', mb_ltrim($name, '/')));
         run(['docker', 'rm', '--force', $id], context: context()->withQuiet());
     }
 }

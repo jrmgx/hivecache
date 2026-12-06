@@ -85,7 +85,7 @@ function release(): void
     io()->section('Creating source code zip file (Firefox Add-ons review)');
 
     $status = run('git status --porcelain -- extension shared', context: context()->withQuiet())->getOutput();
-    if ('' !== trim($status)) {
+    if ('' !== mb_trim($status)) {
         io()->warning('extension/ or shared/ has uncommitted changes, they are not in the source zip (it is built from HEAD).');
     }
 
