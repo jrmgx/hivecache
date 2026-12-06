@@ -148,8 +148,12 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y \
     && rm -rf "$HOME/.cargo/registry" "$HOME/.cargo/git" "$HOME/.rustup"
 
 # Symfony command for Symfony server in test mode
+# The installer now saves to ~/.config/symfony-cli/bin (formerly ~/.symfony5/bin)
 RUN curl -sS https://get.symfony.com/cli/installer | bash \
-    && mv /home/app/.symfony5/bin/symfony /usr/local/bin/symfony
+    && for f in /home/app/.config/symfony-cli/bin/symfony /home/app/.symfony5/bin/symfony; do \
+         if [ -f "$f" ]; then mv "$f" /usr/local/bin/symfony; break; fi; \
+       done \
+    && symfony version
 
 # Third party tools
 ENV PATH="$PATH:/var/www/tools/bin"
