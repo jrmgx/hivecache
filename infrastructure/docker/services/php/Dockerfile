@@ -1,6 +1,6 @@
 # hadolint global ignore=DL3008
 
-FROM --platform=linux/amd64 debian:12.8-slim AS php-base
+FROM --platform=linux/amd64 debian:12.15-slim AS php-base
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -53,7 +53,7 @@ ENV HOME=/home/app
 ENV COMPOSER_MEMORY_LIMIT=-1
 
 # Composer
-COPY --from=composer/composer:2.9.5 /usr/bin/composer /usr/bin/composer
+COPY --from=composer/composer:2.10.3 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www
 
