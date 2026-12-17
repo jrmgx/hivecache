@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Api\Enum\FollowStatus;
 use App\Entity\Account;
 use App\Entity\Following;
 use App\Entity\User;
@@ -42,5 +43,10 @@ class FollowingRepository extends ServiceEntityRepository implements FollowRepos
             ->getOneOrNullResult()
             // TODO we may consider the follow status here
         ;
+    }
+
+    public function isConfirmed(User $owner, Account $account): bool
+    {
+        return FollowStatus::Confirmed === $this->findOneByOwnerAndAccount($owner, $account)?->status;
     }
 }

@@ -6,12 +6,14 @@ use App\ActivityPub\KeysGenerator;
 use App\ActivityPub\SignatureHelper;
 use App\Api\Config\RouteAction;
 use App\Api\Config\RouteType;
+use App\Api\Enum\FollowStatus;
 use App\Api\UrlGenerator;
 use App\Entity\Account;
 use App\Entity\Bookmark;
 use App\Entity\UserTimelineEntry;
 use App\Factory\AccountFactory;
 use App\Factory\BookmarkFactory;
+use App\Factory\FollowingFactory;
 use App\Factory\UserFactory;
 use App\Factory\UserTimelineEntryFactory;
 use App\Tests\BaseApiTestCase;
@@ -56,6 +58,24 @@ class SharedInboxControllerTest extends BaseApiTestCase
             'uri' => $this->urlGenerator->generate(RouteType::Profile, RouteAction::Get, ['username' => 'localuser2']),
         ]);
 
+        $localUser3 = UserFactory::createOne(['username' => 'localuser3']);
+        $localAccount3 = AccountFactory::createOne([
+            'username' => 'localuser3',
+            'owner' => $localUser3,
+            'uri' => $this->urlGenerator->generate(RouteType::Profile, RouteAction::Get, ['username' => 'localuser3']),
+        ]);
+        $localUser4 = UserFactory::createOne(['username' => 'localuser4']);
+        $localAccount4 = AccountFactory::createOne([
+            'username' => 'localuser4',
+            'owner' => $localUser4,
+            'uri' => $this->urlGenerator->generate(RouteType::Profile, RouteAction::Get, ['username' => 'localuser4']),
+        ]);
+
+        // localuser3 is waiting for an approval and localuser4 does not follow the sender
+        FollowingFactory::createOne(['owner' => $localUser1, 'account' => $externalAccount, 'status' => FollowStatus::Confirmed]);
+        FollowingFactory::createOne(['owner' => $localUser2, 'account' => $externalAccount, 'status' => FollowStatus::Confirmed]);
+        FollowingFactory::createOne(['owner' => $localUser3, 'account' => $externalAccount, 'status' => FollowStatus::Pending]);
+
         $noteId = 'https://external.example.com/notes/123';
         $noteUrl = 'https://external.example.com/@testuser/123';
         $bookmarkUrl = 'https://example.com/article';
@@ -72,6 +92,8 @@ class SharedInboxControllerTest extends BaseApiTestCase
             'cc' => [
                 $localAccount1->uri,
                 $localAccount2->uri,
+                $localAccount3->uri,
+                $localAccount4->uri,
                 'https://external.example.com/users/testuser/followers',
             ],
             'content' => "<p>{$bookmarkTitle} <a href=\"{$bookmarkUrl}\" target=\"_blank\" rel=\"nofollow noopener noreferrer\"><span class=\"invisible\">https://</span><span class=\"\">example.com/article</span></a></p>",
@@ -145,7 +167,7 @@ class SharedInboxControllerTest extends BaseApiTestCase
         $this->assertEquals($externalAccount->id, $bookmark->account->id);
 
         $timelineCountAfter = $this->entityManager->getRepository(UserTimelineEntry::class)->count([]);
-        $this->assertEquals($timelineCountBefore + 2, $timelineCountAfter, 'Two timeline entries should be created for local users');
+        $this->assertEquals($timelineCountBefore + 2, $timelineCountAfter, 'Only confirmed followers should get a timeline entry');
 
         $timelineEntry1 = $this->entityManager->getRepository(UserTimelineEntry::class)->findOneBy([
             'owner' => $localUser1,

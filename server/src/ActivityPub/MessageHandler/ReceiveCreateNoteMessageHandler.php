@@ -7,6 +7,7 @@ use App\ActivityPub\Bundler\NoteObjectBundler;
 use App\ActivityPub\Dto\CreateNoteActivity;
 use App\ActivityPub\Message\ReceiveCreateNoteMessage;
 use App\Entity\UserTimelineEntry;
+use App\Repository\FollowingRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -21,6 +22,7 @@ final readonly class ReceiveCreateNoteMessageHandler
         private NoteObjectBundler $noteObjectBundler,
         private EntityManagerInterface $entityManager,
         private AccountFetch $accountFetch,
+        private FollowingRepository $followingRepository,
         #[Autowire('%instanceHost%')]
         private string $instanceHost,
     ) {
@@ -39,11 +41,11 @@ final readonly class ReceiveCreateNoteMessageHandler
         $this->entityManager->persist($bookmark);
         $this->entityManager->flush();
 
-        // Associate to given user's timelines
+        // Associate to given user's timelines, the sender chooses `cc` so only its followers count
         foreach ($createNoteActivity->cc as $uri) {
             if (str_starts_with($uri, 'https://' . $this->instanceHost . '/')) {
                 $account = $this->accountFetch->fetchFromUriOrNull($uri);
-                if (!$account?->owner) {
+                if (!$account?->owner || !$this->followingRepository->isConfirmed($account->owner, $bookmark->account)) {
                     continue;
                 }
 
