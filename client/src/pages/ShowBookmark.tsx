@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon/Icon';
+import { ArchiveViewer } from '../components/ArchiveViewer/ArchiveViewer';
 import { Bookmark } from '../components/Bookmark/Bookmark';
 import { ErrorAlert } from '../components/ErrorAlert/ErrorAlert';
 import { getBookmark, getBookmarkHistory, getBookmarkNote, createNote, updateNote, ApiError } from '../services/api';
@@ -18,8 +19,6 @@ export const ShowBookmark = () => {
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [archiveUrl, setArchiveUrl] = useState<string | null>(null);
-  const [isLoadingArchive, setIsLoadingArchive] = useState(false);
   const [bookmarkHistory, setBookmarkHistory] = useState<BookmarkType[]>([]);
   const [selectedBookmarkId, setSelectedBookmarkId] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -31,7 +30,6 @@ export const ShowBookmark = () => {
   const bookmarkOutdatedRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveNoteRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const isEditMode = searchParams.get('edit') === 'true';
 
@@ -68,77 +66,6 @@ export const ShowBookmark = () => {
 
     loadData();
   }, [id]);
-
-  // Load and decompress archive file
-  useEffect(() => {
-    const loadArchive = async (targetBookmark: BookmarkType | null) => {
-      if (!targetBookmark?.archive?.contentUrl) {
-        setArchiveUrl(null);
-        return;
-      }
-
-      setIsLoadingArchive(true);
-
-      try {
-        const archiveFileUrl = targetBookmark.archive.contentUrl;
-        if (!archiveFileUrl) {
-          setArchiveUrl(null);
-          return;
-        }
-
-        // Fetch the gzipped file
-        const response = await fetch(archiveFileUrl);
-        if (!response.ok) {
-          throw new Error('Failed to fetch archive');
-        }
-
-        // Get the compressed data as ArrayBuffer
-        const compressedData = await response.arrayBuffer();
-
-        // Decompress using DecompressionStream API
-        const decompressionStream = new DecompressionStream('gzip');
-        const stream = new Response(compressedData).body?.pipeThrough(decompressionStream);
-
-        if (!stream) {
-          throw new Error('Failed to create decompression stream');
-        }
-
-        // Get the decompressed data
-        const decompressedResponse = new Response(stream);
-        const decompressedText = await decompressedResponse.text();
-
-        // Create a blob URL from the decompressed HTML
-        const blob = new Blob([decompressedText], { type: 'text/html' });
-        const blobUrl = URL.createObjectURL(blob);
-
-        setArchiveUrl(blobUrl);
-      } catch (err) {
-        console.error('Failed to load archive:', err);
-        setArchiveUrl(null);
-      } finally {
-        setIsLoadingArchive(false);
-      }
-    };
-
-    // Determine which bookmark to load archive for
-    const targetBookmark = selectedBookmarkId
-      ? bookmarkHistory.find(b => b.id === selectedBookmarkId) || bookmark
-      : bookmark;
-
-    if (targetBookmark) {
-      loadArchive(targetBookmark);
-    }
-
-    // Cleanup: revoke blob URL when component unmounts or bookmark changes
-    return () => {
-      setArchiveUrl((currentUrl) => {
-        if (currentUrl) {
-          URL.revokeObjectURL(currentUrl);
-        }
-        return null;
-      });
-    };
-  }, [bookmark, bookmarkHistory, selectedBookmarkId]);
 
   // Load bookmark history
   useEffect(() => {
@@ -322,21 +249,6 @@ export const ShowBookmark = () => {
     setSelectedBookmarkId(bookmarkId);
   };
 
-  const handleIframeLoad = () => {
-    const frame = iframeRef.current;
-    if (frame && frame.contentWindow) {
-      try {
-        // Set the height of the iframe as the height of the iframe content
-        const scrollHeight = frame.contentWindow.document.body.scrollHeight;
-        if (scrollHeight > 0) {
-          frame.style.height = (scrollHeight + 100) + 'px';
-        }
-      } catch (error) {
-        console.warn('Could not access iframe content:', error);
-      }
-    }
-  };
-
   const handleEditSave = (updatedBookmark: BookmarkType) => {
     setBookmark(updatedBookmark);
     // Remove edit query parameter
@@ -454,36 +366,7 @@ export const ShowBookmark = () => {
       )}
 
       {(bookmark.archive || bookmarkHistory.some(b => b.archive)) && (
-        <div className="row my-3">
-          <div className="col-12">
-            {isLoadingArchive ? (
-              <div className="text-center py-5">
-                <div className="spinner-border" role="status">
-                  <span className="visually-hidden">Loading archive...</span>
-                </div>
-              </div>
-            ) : archiveUrl ? (
-              <div className="card overflow-hidden">
-                <iframe
-                  ref={iframeRef}
-                  src={archiveUrl}
-                  onLoad={handleIframeLoad}
-                  style={{
-                    width: '100%',
-                    minHeight: '600px',
-                    border: 'none',
-                    display: 'block',
-                  }}
-                  title="Archived Content"
-                />
-              </div>
-            ) : (
-              <div className="alert alert-warning" role="alert">
-                Failed to load archived content.
-              </div>
-            )}
-          </div>
-        </div>
+        <ArchiveViewer contentUrl={(bookmarkHistory.find(b => b.id === selectedBookmarkId) ?? bookmark).archive?.contentUrl} />
       )}
     </>
   );

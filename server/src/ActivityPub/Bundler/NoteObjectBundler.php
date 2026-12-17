@@ -110,6 +110,10 @@ final readonly class NoteObjectBundler
         $hasMain = false;
         $hasArchive = false;
         foreach ($noteObject->attachment as $object) {
+            if (!str_starts_with($object->url, 'https://')) {
+                continue;
+            }
+
             if (str_starts_with($object->mediaType, 'image/') && !$hasMain) {
                 $hasMain = true;
                 $fileObject = new FileObject();
@@ -121,7 +125,7 @@ final readonly class NoteObjectBundler
                 $bookmark->mainImage = $fileObject;
             }
 
-            if (\in_array($object->mediaType, ['application/gzip', 'text/html']) && !$hasArchive) {
+            if ('application/gzip' === $object->mediaType && !$hasArchive) {
                 $hasArchive = true;
                 $fileObject = new FileObject();
                 $fileObject->size = -1;
