@@ -45,4 +45,22 @@ class FileObjectTest extends BaseApiTestCase
         $this->assertValidUrl($json['@iri'], '@iri should be a valid URL');
         $this->assertValidUrl($json['contentUrl'], 'contentUrl should be a valid URL');
     }
+
+    public function testCreateMediaObjectRejectsHtml(): void
+    {
+        [, $token] = $this->createAuthenticatedUserAccount('testuser', 'test');
+        $path = tempnam(sys_get_temp_dir(), 'upload');
+        file_put_contents($path, '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>');
+
+        $this->request('POST', '/users/me/files', [
+            'headers' => ['Content-Type' => 'multipart/form-data'],
+            'auth_bearer' => $token,
+            'extra' => [
+                'files' => [
+                    'file' => new UploadedFile($path, 'page.html'),
+                ],
+            ],
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+    }
 }

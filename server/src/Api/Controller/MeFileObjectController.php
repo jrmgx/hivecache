@@ -4,6 +4,7 @@ namespace App\Api\Controller;
 
 use App\Api\Config\RouteAction;
 use App\Api\Config\RouteType;
+use App\Api\Helper\RateLimitHelper;
 use App\Api\Naming\HashAndSubdirectories;
 use App\Api\Response\JsonResponseBuilder;
 use App\Entity\Bookmark;
@@ -14,12 +15,15 @@ use League\Flysystem\FilesystemOperator;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Attribute\MapUploadedFile;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[Route(path: '/users/me/files', name: RouteType::MeFileObjects->value)]
 final class MeFileObjectController extends AbstractController
@@ -30,6 +34,8 @@ final class MeFileObjectController extends AbstractController
         private readonly FilesystemOperator $filesystemOperator,
         private readonly EntityManagerInterface $entityManager,
         private readonly JsonResponseBuilder $jsonResponseBuilder,
+        #[Target('upload')]
+        private readonly RateLimiterFactoryInterface $uploadLimiter,
     ) {
     }
 
@@ -132,10 +138,13 @@ final class MeFileObjectController extends AbstractController
     #[Route(path: '', name: RouteAction::Create->value, methods: ['POST'])]
     public function create(
         #[CurrentUser] User $user,
-        Request $request,
+        #[MapUploadedFile(new Assert\File(
+            maxSize: FileObject::MAX_SIZE,
+            mimeTypes: FileObject::ALLOWED_MIME_TYPES,
+        ))]
+        UploadedFile $file,
     ): JsonResponse {
-        /** @var UploadedFile $file */
-        $file = $request->files->get('file');
+        RateLimitHelper::consumeOrThrow($this->uploadLimiter, $user->id);
 
         $name = $this->hashAndSubdirectories->name();
         $ext = $file->guessExtension() ?? 'bin';

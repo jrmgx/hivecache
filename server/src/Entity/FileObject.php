@@ -25,6 +25,18 @@ use Symfony\Component\Uid\UuidV7;
 #[Context([DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::ATOM])]
 class FileObject
 {
+    public const string MAX_SIZE = '100M';
+    /** Images (main image) and gzipped page archives: never anything a browser would run */
+    public const array ALLOWED_MIME_TYPES = [
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp',
+        'image/avif',
+        'application/gzip',
+        'application/x-gzip',
+    ];
+
     #[ORM\Id, ORM\Column(type: 'uuid')]
     public private(set) string $id;
 
