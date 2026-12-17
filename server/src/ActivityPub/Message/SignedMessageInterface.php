@@ -8,4 +8,5 @@ interface SignedMessageInterface
     public string $uri { get; }
     /** @var array<string, mixed> */
     public array $headers { get; }
+    public \DateTimeImmutable $receivedAt { get; }
 }

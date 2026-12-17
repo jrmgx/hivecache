@@ -10,6 +10,10 @@ use App\ActivityPub\Exception\SignatureException;
  */
 final readonly class SignatureHelper
 {
+    public const array INBOX_REQUIRED_HEADERS = ['(request-target)', 'host', 'date', 'digest'];
+    public const int MAX_CLOCK_SKEW_SECONDS = 3600;
+    public const string HTTP_DATE_FORMAT = 'D, d M Y H:i:s \G\M\T';
+
     /**
      * @return array<string, string> List of headers to apply to the request
      */
@@ -33,7 +37,7 @@ final readonly class SignatureHelper
         $headers = [
             '(request-target)' => $method . ' ' . $path,
             'Host' => $host . ($port ? ':' . $port : ''),
-            'Date' => new \DateTimeImmutable()->format('D, d M Y H:i:s \G\M\T'),
+            'Date' => new \DateTimeImmutable(timezone: new \DateTimeZone('UTC'))->format(self::HTTP_DATE_FORMAT),
         ];
 
         if ($digest) {
@@ -89,6 +93,35 @@ final readonly class SignatureHelper
         $signingString = self::stringToSign($headersToSign);
 
         return 1 === openssl_verify($signingString, base64_decode($signatureData['signature']), $publicKey, \OPENSSL_ALGO_SHA256);
+    }
+
+    /**
+     * Incoming activities must sign the target, the host, the date and the body digest,
+     * and the date must be close to the reception time, so a signature cannot be replayed
+     * on another body or later on.
+     *
+     * @param array<string, string>             $signatureData
+     * @param array<string, array<int, string>> $inputHeaders  lowercase header names
+     */
+    public static function assertInboxRequirements(
+        array $signatureData,
+        array $inputHeaders,
+        \DateTimeImmutable $receivedAt,
+    ): void {
+        $signedHeaders = explode(' ', mb_strtolower($signatureData['headers']));
+        $missingHeaders = array_diff(self::INBOX_REQUIRED_HEADERS, $signedHeaders);
+        if ($missingHeaders) {
+            throw new SignatureException('Signature does not cover: ' . implode(' ', $missingHeaders));
+        }
+
+        $date = \DateTimeImmutable::createFromFormat(self::HTTP_DATE_FORMAT, $inputHeaders['date'][0] ?? '', new \DateTimeZone('UTC'));
+        if (!$date) {
+            throw new SignatureException('Missing or invalid Date header.');
+        }
+
+        if (abs($receivedAt->getTimestamp() - $date->getTimestamp()) > self::MAX_CLOCK_SKEW_SECONDS) {
+            throw new SignatureException('Date header is too far from the reception time.');
+        }
     }
 
     /**

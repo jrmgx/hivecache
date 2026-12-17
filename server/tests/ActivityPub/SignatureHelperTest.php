@@ -702,4 +702,55 @@ class SignatureHelperTest extends TestCase
 
         $this->assertTrue($result, 'Uppercase SHA-256 format should work correctly');
     }
+
+    public function testInboxRequirementsAcceptSignedPost(): void
+    {
+        $payload = '{"type":"Create"}';
+        $headers = SignatureHelper::build('https://mastodon.example/inbox', $this->keyId, $this->privateKey, $payload);
+
+        SignatureHelper::assertInboxRequirements(
+            SignatureHelper::parseSignatureHeader($headers['Signature']),
+            ['date' => [$headers['Date']]],
+            new \DateTimeImmutable(),
+        );
+        $this->addToAssertionCount(1);
+    }
+
+    public function testInboxRequirementsRefuseUnsignedBody(): void
+    {
+        $headers = SignatureHelper::build('https://mastodon.example/inbox', $this->keyId, $this->privateKey);
+
+        $this->expectException(SignatureException::class);
+        SignatureHelper::assertInboxRequirements(
+            SignatureHelper::parseSignatureHeader($headers['Signature']),
+            ['date' => [$headers['Date']]],
+            new \DateTimeImmutable(),
+        );
+    }
+
+    #[DataProvider('invalidDateProvider')]
+    public function testInboxRequirementsRefuseInvalidDate(?string $date): void
+    {
+        $headers = SignatureHelper::build('https://mastodon.example/inbox', $this->keyId, $this->privateKey, '{}');
+
+        $this->expectException(SignatureException::class);
+        SignatureHelper::assertInboxRequirements(
+            SignatureHelper::parseSignatureHeader($headers['Signature']),
+            null === $date ? [] : ['date' => [$date]],
+            new \DateTimeImmutable(),
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string|null}>
+     */
+    public static function invalidDateProvider(): array
+    {
+        return [
+            'missing' => [null],
+            'not a date' => ['yesterday'],
+            'too old' => [new \DateTimeImmutable('-2 hours', new \DateTimeZone('UTC'))->format(SignatureHelper::HTTP_DATE_FORMAT)],
+            'in the future' => [new \DateTimeImmutable('+2 hours', new \DateTimeZone('UTC'))->format(SignatureHelper::HTTP_DATE_FORMAT)],
+        ];
+    }
 }

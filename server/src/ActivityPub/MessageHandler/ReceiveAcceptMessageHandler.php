@@ -32,6 +32,10 @@ final readonly class ReceiveAcceptMessageHandler
         $followingId = parse_url($acceptActivity->object->id, \PHP_URL_FRAGMENT);
         $following = $this->followingRepository->find($followingId)
             ?? throw new UnrecoverableMessageHandlingException('Following entity not found.');
+        if ($following->account->uri !== $acceptActivity->actor) {
+            throw new UnrecoverableMessageHandlingException('Only the followed account can accept the follow.');
+        }
+
         $following->status = FollowStatus::Confirmed;
 
         $this->entityManager->flush();

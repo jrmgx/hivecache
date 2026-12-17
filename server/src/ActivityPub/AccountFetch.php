@@ -90,10 +90,17 @@ final readonly class AccountFetch
                 'headers' => ['Accept' => 'application/activity+json'],
             ]);
 
-            return $this->serializer->deserialize($response->getContent(), PersonActor::class, 'json');
+            $personActor = $this->serializer->deserialize($response->getContent(), PersonActor::class, 'json');
         } catch (\Exception $e) {
             throw new WebFingerFetchException('Error when fetching Profile.', previous: $e);
         }
+
+        // A server can only speak for the actors it hosts
+        if ($personActor->id !== $uri) {
+            throw new WebFingerFetchException('Profile id does not match the fetched URI.');
+        }
+
+        return $personActor;
     }
 
     private function fetchProfileFromUsernameAndInstance(string $username, string $instance): PersonActor

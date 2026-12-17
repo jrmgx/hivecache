@@ -27,7 +27,7 @@ final readonly class ReceiveSharedInboxMessageHandler extends AbstractSignedMess
 
     public function __invoke(ReceiveSharedInboxMessage $message): void
     {
-        $this->validateMessageOrThrow($message);
+        $signer = $this->validateMessageOrThrow($message);
 
         // Route message
         $data = json_decode($message->body, true);
@@ -35,9 +35,12 @@ final readonly class ReceiveSharedInboxMessageHandler extends AbstractSignedMess
             throw new UnrecoverableMessageHandlingException('Missing type in message.');
         }
 
+        $this->assertSignedBy($data['actor'] ?? null, $signer);
+
         $type = $data['type'];
         if ('Create' === $type) {
             // For now we only handle Create activity about Note object
+            $this->assertSignedBy($data['object']['attributedTo'] ?? null, $signer);
             $this->messageBus->dispatch(new ReceiveCreateNoteMessage($message->body));
 
             return;

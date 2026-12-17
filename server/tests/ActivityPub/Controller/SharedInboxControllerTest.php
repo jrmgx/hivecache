@@ -7,6 +7,7 @@ use App\ActivityPub\SignatureHelper;
 use App\Api\Config\RouteAction;
 use App\Api\Config\RouteType;
 use App\Api\UrlGenerator;
+use App\Entity\Account;
 use App\Entity\Bookmark;
 use App\Entity\UserTimelineEntry;
 use App\Factory\AccountFactory;
@@ -237,5 +238,111 @@ class SharedInboxControllerTest extends BaseApiTestCase
 
         $remainingBookmark = $this->entityManager->getRepository(Bookmark::class)->findOneBy(['url' => $bookmarkUrl]);
         $this->assertNull($remainingBookmark, 'Bookmark should no longer exist');
+    }
+
+    public function testInboxPostDeleteRefusesActorOtherThanSigner(): void
+    {
+        $keysGenerator = $this->container->get(KeysGenerator::class);
+        $attackerKeyPair = $keysGenerator->generate();
+        $attackerAccount = AccountFactory::createOne([
+            'uri' => 'https://evil.example.com/users/attacker',
+            'username' => 'attacker',
+            'instance' => 'evil.example.com',
+            'publicKey' => $attackerKeyPair['public'],
+            'privateKey' => $attackerKeyPair['private'],
+        ]);
+
+        $victimUser = UserFactory::createOne(['username' => 'victim']);
+        $victimAccount = AccountFactory::createOne([
+            'username' => 'victim',
+            'owner' => $victimUser,
+            'uri' => $this->urlGenerator->generate(RouteType::Profile, RouteAction::Get, ['username' => 'victim']),
+        ]);
+        $bookmarkUrl = 'https://example.com/article';
+        BookmarkFactory::createOne(['account' => $victimAccount, 'url' => $bookmarkUrl, 'isPublic' => true]);
+
+        $payload = json_encode([
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+            'id' => 'https://evil.example.com/delete/1',
+            'type' => 'Delete',
+            'actor' => $victimAccount->uri,
+            'object' => ['type' => 'Tombstone', 'id' => $victimAccount->uri . '/bookmarks/1#' . $bookmarkUrl],
+        ], \JSON_UNESCAPED_SLASHES);
+
+        $this->postSignedToSharedInbox($payload, $attackerAccount->keyId, $attackerAccount->privateKey);
+
+        $this->assertResponseStatusCodeSame(500);
+        $this->entityManager->clear();
+        $this->assertCount(1, $this->entityManager->getRepository(Bookmark::class)->findBy(['url' => $bookmarkUrl]));
+    }
+
+    public function testInboxPostRefusesSignatureWithoutDigest(): void
+    {
+        [$account, $payload] = $this->externalAccountAndDeletePayload();
+        $signatureHeaders = SignatureHelper::build('https://' . $this->instanceHost . '/ap/inbox', $account->keyId, $account->privateKey);
+
+        $this->client->request('POST', '/ap/inbox', server: [
+            'CONTENT_TYPE' => 'application/activity+json',
+            'HTTP_HOST' => $this->instanceHost,
+            'HTTP_DATE' => $signatureHeaders['Date'],
+            'HTTP_SIGNATURE' => $signatureHeaders['Signature'],
+        ], content: $payload);
+
+        $this->assertResponseStatusCodeSame(500);
+    }
+
+    public function testInboxPostRefusesStaleDate(): void
+    {
+        [$account, $payload] = $this->externalAccountAndDeletePayload();
+        $signatureHeaders = SignatureHelper::build('https://' . $this->instanceHost . '/ap/inbox', $account->keyId, $account->privateKey, $payload);
+        $staleDate = new \DateTimeImmutable('-2 hours', new \DateTimeZone('UTC'))->format(SignatureHelper::HTTP_DATE_FORMAT);
+
+        $this->client->request('POST', '/ap/inbox', server: [
+            'CONTENT_TYPE' => 'application/activity+json',
+            'HTTP_HOST' => $this->instanceHost,
+            'HTTP_DATE' => $staleDate,
+            'HTTP_DIGEST' => $signatureHeaders['Digest'],
+            'HTTP_SIGNATURE' => $signatureHeaders['Signature'],
+        ], content: $payload);
+
+        $this->assertResponseStatusCodeSame(500);
+    }
+
+    /**
+     * @return array{0: Account, 1: string}
+     */
+    private function externalAccountAndDeletePayload(): array
+    {
+        $keyPair = $this->container->get(KeysGenerator::class)->generate();
+        $account = AccountFactory::createOne([
+            'uri' => 'https://external.example.com/users/testuser',
+            'username' => 'testuser',
+            'instance' => 'external.example.com',
+            'publicKey' => $keyPair['public'],
+            'privateKey' => $keyPair['private'],
+        ]);
+
+        $payload = json_encode([
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+            'id' => $account->uri . '/delete/1',
+            'type' => 'Delete',
+            'actor' => $account->uri,
+            'object' => ['type' => 'Tombstone', 'id' => $account->uri . '/bookmarks/1#https://example.com/article'],
+        ], \JSON_UNESCAPED_SLASHES);
+
+        return [$account, $payload];
+    }
+
+    private function postSignedToSharedInbox(string $payload, string $keyId, string $privateKey): void
+    {
+        $signatureHeaders = SignatureHelper::build('https://' . $this->instanceHost . '/ap/inbox', $keyId, $privateKey, $payload);
+
+        $this->client->request('POST', '/ap/inbox', server: [
+            'CONTENT_TYPE' => 'application/activity+json',
+            'HTTP_HOST' => $this->instanceHost,
+            'HTTP_DATE' => $signatureHeaders['Date'],
+            'HTTP_DIGEST' => $signatureHeaders['Digest'],
+            'HTTP_SIGNATURE' => $signatureHeaders['Signature'],
+        ], content: $payload);
     }
 }

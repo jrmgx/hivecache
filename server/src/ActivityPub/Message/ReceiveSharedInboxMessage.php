@@ -18,6 +18,7 @@ final readonly class ReceiveSharedInboxMessage implements SignedMessageInterface
         public string $method, // TODO method does not seem to be needed
         public string $uri,
         public array $headers,
+        public \DateTimeImmutable $receivedAt,
     ) {
     }
 }

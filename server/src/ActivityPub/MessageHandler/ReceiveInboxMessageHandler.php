@@ -28,13 +28,15 @@ final readonly class ReceiveInboxMessageHandler extends AbstractSignedMessageHan
 
     public function __invoke(ReceiveInboxMessage $message): void
     {
-        $this->validateMessageOrThrow($message);
+        $signer = $this->validateMessageOrThrow($message);
 
         // Route message
         $data = json_decode($message->body, true);
         if (!isset($data['type'])) {
             throw new UnrecoverableMessageHandlingException('Missing type in message.');
         }
+
+        $this->assertSignedBy($data['actor'] ?? null, $signer);
 
         $type = $data['type'];
         if ('Accept' === $type) {
@@ -50,6 +52,7 @@ final readonly class ReceiveInboxMessageHandler extends AbstractSignedMessageHan
         }
 
         if ('Undo' === $type && isset($data['object']['type']) && 'Follow' === $data['object']['type']) {
+            $this->assertSignedBy($data['object']['actor'] ?? null, $signer);
             $this->messageBus->dispatch(new ReceiveUnfollowMessage($message->body));
         }
     }
