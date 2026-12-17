@@ -51,6 +51,7 @@ class BookmarkRepository extends ServiceEntityRepository
             ->join(UserTimelineEntry::class, 'ute', 'WITH', 'ute.bookmark = o')
             ->andWhere('ute.owner = :owner')
             ->setParameter('owner', $owner)
+            ->andWhere('o.isPublic = true')
             ->addOrderBy('ute.id', 'DESC')
         ;
     }
@@ -62,6 +63,8 @@ class BookmarkRepository extends ServiceEntityRepository
             ->andWhere('it = :instanceTag')
             ->setParameter('instanceTag', $instanceTag)
             ->addOrderBy('o.id', 'DESC')
+            ->andWhere('o.outdated = false')
+            ->andWhere('o.isPublic = true')
         ;
     }
 

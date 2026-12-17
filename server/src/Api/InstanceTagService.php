@@ -36,10 +36,15 @@ final readonly class InstanceTagService
     /**
      * Sync instanceTags from userTags: rebuilds the collection from scratch,
      * so both additions and removals of user tags are reflected.
+     * Private bookmarks have no instance tags.
      */
     public function synchronize(Bookmark $bookmark): void
     {
         $bookmark->instanceTags->clear();
+        if (!$bookmark->isPublic) {
+            return;
+        }
+
         foreach ($bookmark->userTags as $userTag) {
             if (!$userTag->isPublic) {
                 continue;
