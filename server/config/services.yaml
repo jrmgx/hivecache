@@ -33,3 +33,12 @@ services:
     App\Api\Serializer\FileObjectNormalizer:
         tags:
             - { name: 'serializer.normalizer', priority: 50 }
+
+when@prod:
+    services:
+        # Remote instances, actors and inboxes come from untrusted payloads:
+        # never let them make us call our own network
+        activity_pub.client.no_private_network:
+            class: Symfony\Component\HttpClient\NoPrivateNetworkHttpClient
+            decorates: activity_pub.client
+            arguments: ['@.inner']

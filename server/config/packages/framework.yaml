@@ -10,6 +10,9 @@ framework:
                 scope: '.*'
                 verify_peer: true
                 verify_host: true
+                timeout: 5
+                max_duration: 10
+                max_redirects: 3
 
 when@test:
     framework:
