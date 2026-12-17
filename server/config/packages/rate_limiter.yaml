@@ -1,0 +1,28 @@
+framework:
+    rate_limiter:
+        register:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+        password_reset:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+        inbox:
+            policy: sliding_window
+            limit: 600
+            interval: '1 minute'
+        upload:
+            policy: sliding_window
+            limit: 120
+            interval: '1 hour'
+
+when@test: &test_config
+    framework:
+        cache:
+            pools:
+                # Each test request reboots the kernel: limits never pile up between tests
+                cache.rate_limiter:
+                    adapter: cache.adapter.array
+
+when@test_ap_server: *test_config

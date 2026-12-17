@@ -4,6 +4,7 @@ namespace App\Api\Controller;
 
 use App\Api\Config\RouteAction;
 use App\Api\Config\RouteType;
+use App\Api\Helper\RateLimitHelper;
 use App\Api\Response\JsonResponseBuilder;
 use App\Api\UserFactory;
 use App\Entity\Account;
@@ -13,11 +14,14 @@ use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route(path: '/register', name: RouteType::Register->value)]
@@ -32,6 +36,8 @@ final class RegisterController extends AbstractController
         private readonly int $accountLimit,
         #[Autowire('%env(bool:ASK_FOR_MOTIVATION)%')]
         private readonly bool $askForMotivation,
+        #[Target('register')]
+        private readonly RateLimiterFactoryInterface $registerLimiter,
     ) {
     }
 
@@ -115,7 +121,10 @@ final class RegisterController extends AbstractController
             validationGroups: ['Default', 'user:create'],
         )]
         User $userInput,
+        Request $request,
     ): JsonResponse {
+        RateLimitHelper::consumeOrThrow($this->registerLimiter, $request->getClientIp());
+
         if ($this->userRepository->countActive() >= $this->accountLimit) {
             throw new AccessDeniedHttpException('This instance does not allow new accounts.');
         }

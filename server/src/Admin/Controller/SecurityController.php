@@ -5,18 +5,21 @@ namespace App\Admin\Controller;
 use App\Admin\Form\ChangePasswordFormType;
 use App\Admin\Form\RegistrationFormType;
 use App\Admin\Form\ResetPasswordRequestFormType;
+use App\Api\Helper\RateLimitHelper;
 use App\Entity\Admin;
 use App\Repository\AdminRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -37,6 +40,10 @@ class SecurityController extends AbstractController
         private readonly MailerInterface $mailer,
         private readonly TranslatorInterface $translator,
         private readonly AdminRepository $adminRepository,
+        #[Target('register')]
+        private readonly RateLimiterFactoryInterface $registerLimiter,
+        #[Target('password_reset')]
+        private readonly RateLimiterFactoryInterface $passwordResetLimiter,
     ) {
     }
 
@@ -59,6 +66,10 @@ class SecurityController extends AbstractController
         $admin = new Admin();
         $form = $this->createForm(RegistrationFormType::class, $admin);
         $form->handleRequest($request);
+
+        if ($form->isSubmitted()) {
+            RateLimitHelper::consumeOrThrow($this->registerLimiter, 'admin-' . $request->getClientIp());
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var string $plainPassword */
@@ -84,6 +95,10 @@ class SecurityController extends AbstractController
     {
         $form = $this->createForm(ResetPasswordRequestFormType::class);
         $form->handleRequest($request);
+
+        if ($form->isSubmitted()) {
+            RateLimitHelper::consumeOrThrow($this->passwordResetLimiter, $request->getClientIp());
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var string $email */

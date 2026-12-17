@@ -28,8 +28,10 @@ final readonly class ExceptionSubscriber implements EventSubscriberInterface
         $exception = $event->getThrowable();
 
         $statusCode = Response::HTTP_INTERNAL_SERVER_ERROR;
+        $headers = [];
         if ($exception instanceof HttpExceptionInterface) {
             $statusCode = $exception->getStatusCode();
+            $headers = $exception->getHeaders();
         }
 
         $event->setResponse(new JsonResponse([
@@ -37,6 +39,6 @@ final readonly class ExceptionSubscriber implements EventSubscriberInterface
                 'code' => $statusCode,
                 'message' => Response::$statusTexts[$statusCode] ?? 'An error occurred',
             ],
-        ], $statusCode));
+        ], $statusCode, $headers));
     }
 }

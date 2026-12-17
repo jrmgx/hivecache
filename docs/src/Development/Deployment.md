@@ -53,6 +53,7 @@ Ensure all required environment variables are set. Key variables include:
 - Application environment (prod)
 - ActivityPub instance URL
 - File storage configuration
+- `SYMFONY_TRUSTED_PROXIES`: the reverse proxy address or subnet (e.g. the Docker network of Traefik/Coolify). Without it every client shares the proxy IP, and so the same rate limits (login, registration, ActivityPub inbox)
 - And others as defined in the `.env` file
 
 ## Additional Considerations

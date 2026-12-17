@@ -25,6 +25,9 @@ security:
                 login_path: admin_login
                 check_path: admin_login
                 default_target_path: admin
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
             logout:
                 path: admin_logout
         api_login:
@@ -37,6 +40,9 @@ security:
                 check_path: /auth
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
         api:
             pattern: ^/
             stateless: true
