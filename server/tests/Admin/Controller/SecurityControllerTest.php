@@ -93,6 +93,7 @@ class SecurityControllerTest extends BaseAdminTestCase
         $this->assertQueuedEmailCount(1);
         $email = $this->getMailerMessage(0);
         $this->assertNotNull($email);
+        $this->assertEmailAddressContains($email, 'from', 'security@hivecache.test');
         $htmlBody = $email->getHtmlBody();
         $this->assertIsString($htmlBody);
         $this->assertMatchesRegularExpression('#href="([^"]*admin/reset-password/reset/[^"]+)"#', $htmlBody);
