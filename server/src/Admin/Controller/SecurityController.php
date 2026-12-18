@@ -12,6 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -44,6 +45,10 @@ class SecurityController extends AbstractController
         private readonly RateLimiterFactoryInterface $registerLimiter,
         #[Target('password_reset')]
         private readonly RateLimiterFactoryInterface $passwordResetLimiter,
+        #[Autowire('%env(MAILER_FROM)%')]
+        private readonly string $mailerFrom,
+        #[Autowire('%env(MAILER_FROM_NAME)%')]
+        private readonly string $mailerFromName,
     ) {
     }
 
@@ -202,7 +207,7 @@ class SecurityController extends AbstractController
         }
 
         $email = new TemplatedEmail()
-            ->from(new Address('security@hivecache.test', 'HiveCache Security'))
+            ->from(new Address($this->mailerFrom, $this->mailerFromName))
             ->to($user->getUserIdentifier())
             ->subject('Your password reset request')
             ->htmlTemplate('admin/reset_password/email.html.twig')
